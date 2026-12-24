@@ -40,6 +40,26 @@ const MERCH = [
 ];
 const SIZES = ["S", "M", "L", "XL"];
 
+/* Colores del carro (los eliges en Stickers y se guardan en el celular) */
+const PAINTS = [
+	{ id: "pearl", name: "Blanco perla", c: "#ece7dc", f: "gloss" },
+	{ id: "sat-black", name: "Negro satín", c: "#1e1e22", f: "satin" },
+	{ id: "midnight", name: "Morado medianoche", c: "#3c1f62", f: "gloss" },
+	{ id: "cement", name: "Gris cemento", c: "#8a8d8c", f: "matte" },
+	{ id: "electric", name: "Azul eléctrico", c: "#1d4fd0", f: "gloss" },
+	{ id: "sodium", name: "Naranja sodio", c: "#e2702a", f: "gloss" },
+	{ id: "tail", name: "Rojo stop", c: "#b3141f", f: "gloss" },
+	{ id: "forest", name: "Verde touge", c: "#2f5a43", f: "satin" },
+];
+const FINISHES = [["gloss", "Brillante"], ["satin", "Satinado"], ["matte", "Mate"]];
+const GARAGE_KEY = "obs-garage";
+const DEFAULT_GARAGE = { paint: "pearl", finish: "gloss", vlt: 20, stickers: { banner: true } };
+const loadGarage = () => {
+	try { return { ...DEFAULT_GARAGE, ...JSON.parse(localStorage.getItem(GARAGE_KEY) || "{}") }; } catch { return DEFAULT_GARAGE; }
+};
+const tintOf = (vlt) => Math.min(0.97, 0.15 + ((70 - vlt) / 65) * 0.82);
+const paintOf = (g) => PAINTS.find((p) => p.id === g.paint) || PAINTS[0];
+
 const GEARS = [
 	{ g: "N", jp: "", label: "Salida" },
 	{ g: "1", jp: "1速", label: "Ruta" },
@@ -112,7 +132,7 @@ const Icon = ({ name, size = 20 }) => {
 };
 
 /* ═══════════════ PORTADA ═══════════════ */
-const Hero = ({ shared }) => {
+const Hero = ({ shared, garage }) => {
 	const heroRef = useRef(null);
 	const carRef = useRef(null);
 	const canvasRef = useRef(null);
@@ -311,7 +331,12 @@ const Hero = ({ shared }) => {
 			<span className={`ob-kanji ${titleIn ? "in" : ""}`} aria-hidden="true">執着</span>
 
 			<div className={`ob-carwrap pos-${carPos}`} ref={carRef}>
-				<Car paint="#ece7dc" tint={0.75} />
+				<Car
+					paint={paintOf(garage).c}
+					finish={garage.finish}
+					tint={tintOf(garage.vlt)}
+					stickers={STICKERS.filter((s) => garage.stickers[s.id]).map((s) => <StickerOnCar key={s.id} s={s} />)}
+				/>
 			</div>
 			<canvas ref={canvasRef} className="ob-smoke" aria-hidden="true" />
 
@@ -443,22 +468,53 @@ const Merch = () => {
 };
 
 /* ═══════════════ STICKERS ═══════════════ */
-const StickerLab = () => {
-	const [on, setOn] = useState({ banner: true });
+const StickerLab = ({ garage, setGarage }) => {
 	const [last, setLast] = useState(null);
+	const on = garage.stickers;
+	const paint = paintOf(garage);
+	const set = (patch) => setGarage((g) => ({ ...g, ...patch }));
 	const toggle = (id) => {
 		buzz(on[id] ? 8 : [12, 30, 18]);
 		setLast(on[id] ? null : id);
-		setOn((o) => ({ ...o, [id]: !o[id] }));
+		set({ stickers: { ...on, [id]: !on[id] } });
 	};
+	const pickPaint = (p) => { buzz(10); set({ paint: p.id, finish: p.f }); };
 	const chosen = STICKERS.filter((s) => on[s.id]);
+	const finishName = FINISHES.find((f) => f[0] === garage.finish)?.[1] || "";
 	return (
 		<section className="ob-sec ob-stickers" id="stickers" data-gear="3">
-			<SectionHead gear="3速" jp="ステッカー" title="Stickers" sub="Toca un sticker y pégalo en el carro. Arma tu combo y pídelo." />
+			<SectionHead gear="3速" jp="ステッカー" title="Stickers" sub="Arma tu carro: elige el color y pega tus stickers. Se guarda y lo verás también en la portada." />
 			<div className="ob-lab-car">
-				<Car paint="#e9e4da" finish="gloss" tint={0.85} lights={false} stickers={chosen.map((s) => <StickerOnCar key={s.id + (last === s.id ? "-n" : "")} s={s} />)} />
+				<div className="ob-lab-paint" key={paint.id + garage.finish}>
+					<Car paint={paint.c} finish={garage.finish} tint={tintOf(garage.vlt)} lights={false} stickers={chosen.map((s) => <StickerOnCar key={s.id + (last === s.id ? "-n" : "")} s={s} />)} />
+				</div>
 				<span className="ob-lab-count"><b>{chosen.length}</b>/{STICKERS.length} pegados</span>
+				<p className="ob-lab-name">{paint.name} · {finishName}</p>
 			</div>
+
+			<div className="ob-ctrl">
+				<span className="ob-ctrl-k">Color del carro</span>
+				<div className="ob-swatches">
+					{PAINTS.map((p) => (
+						<button key={p.id} type="button" className={paint.id === p.id ? "on" : ""} style={{ "--c": p.c }} onClick={() => pickPaint(p)} aria-label={p.name} aria-pressed={paint.id === p.id} />
+					))}
+				</div>
+			</div>
+			<div className="ob-ctrl">
+				<span className="ob-ctrl-k">Acabado</span>
+				<div className="ob-seg">
+					{FINISHES.map(([k, l]) => (
+						<button key={k} type="button" className={garage.finish === k ? "on" : ""} onClick={() => { buzz(6); set({ finish: k }); }}>{l}</button>
+					))}
+				</div>
+			</div>
+			<label className="ob-ctrl">
+				<span className="ob-ctrl-k">Polarizado <b>{garage.vlt}% VLT</b></span>
+				<input className="ob-range" type="range" min="5" max="70" step="5" value={garage.vlt} onChange={(e) => { set({ vlt: +e.target.value }); buzz(4); }} />
+				<span className="ob-range-l"><small>Claro 70%</small><small>Limo 5%</small></span>
+			</label>
+
+			<span className="ob-ctrl-k ob-sheet-k">Stickers</span>
 			<div className="ob-sheet">
 				{STICKERS.map((s) => (
 					<button key={s.id} type="button" className={`ob-stk ${on[s.id] ? "peeled" : ""}`} onClick={() => toggle(s.id)} aria-pressed={!!on[s.id]}>
@@ -468,7 +524,7 @@ const StickerLab = () => {
 					</button>
 				))}
 			</div>
-			<a className="ob-btn wide" href={wa(`Hola OBSESSED 🏁 quiero estos stickers: ${chosen.map((s) => s.name).join(", ") || "(quiero ver el catálogo)"}. ¿Precio?`)} target="_blank" rel="noreferrer">
+			<a className="ob-btn wide" href={wa(`Hola OBSESSED 🏁 quiero estos stickers: ${chosen.map((s) => s.name).join(", ") || "(quiero ver el catálogo)"}. Mi carro es ${paint.name.toLowerCase()} ${finishName.toLowerCase()}. ¿Precio?`)} target="_blank" rel="noreferrer">
 				<Icon name="whatsapp" size={18} /> Pedir por WhatsApp
 			</a>
 		</section>
@@ -526,6 +582,10 @@ const Dash = ({ shared, gear, show }) => {
 /* ═══════════════ HOME ═══════════════ */
 export const Home = () => {
 	const shared = useRef({ scrollV: 0, rpm: 0 });
+	const [garage, setGarage] = useState(loadGarage);
+	useEffect(() => {
+		try { localStorage.setItem(GARAGE_KEY, JSON.stringify(garage)); } catch { /* sin storage */ }
+	}, [garage]);
 	const [gear, setGear] = useState(0);
 	const [dash, setDash] = useState(false);
 	const [toast, setToast] = useState("");
@@ -573,7 +633,7 @@ export const Home = () => {
 
 	return (
 		<div className="ob">
-			<Hero shared={shared} />
+			<Hero shared={shared} garage={garage} />
 
 			<main className="ob-page">
 				<div className="ob-tape" aria-hidden="true">
@@ -588,7 +648,7 @@ export const Home = () => {
 				</section>
 
 				<Merch />
-				<StickerLab />
+				<StickerLab garage={garage} setGarage={setGarage} />
 
 				<section className="ob-final" data-gear="4">
 					<span className="ob-final-jp" aria-hidden="true">走り続けろ</span>

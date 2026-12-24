@@ -366,3 +366,10 @@ body { margin: 0; background: #0c0e14; }
 	.ob *, .ob *::before, .ob *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 	.ob-title h1 span { opacity: 1; transform: none; filter: none; }
 }
+
+/* ══════════ STICKERS: color del carro ══════════ */
+.ob-lab-paint { animation: ob-wrapin 0.6s var(--ease); }
+@keyframes ob-wrapin { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.ob-lab-name { text-align: center; font-weight: 800; font-style: italic; font-size: 14px; color: var(--washi); margin-top: 4px; }
+.ob-stickers .ob-ctrl { margin-top: 18px; }
+.ob-sheet-k { margin-top: 24px; }
